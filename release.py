@@ -13,7 +13,10 @@ def main():
         raise SystemExit("Python 3.15 or newer is required. Python 3.15.3 is recommended.")
 
     subprocess.run(
-        [sys.executable, "-m", "PyInstaller", "--noconsole", "--onefile", f"{SCRIPT_NAME}.py"],
+        [
+            sys.executable, "-m", "PyInstaller", "--noconsole", "--onefile",
+            "--add-data", "logo.png:.", f"{SCRIPT_NAME}.py",
+        ],
         cwd=PROJECT_DIR,
         check=True,
     )

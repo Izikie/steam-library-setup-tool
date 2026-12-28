@@ -45,64 +45,98 @@ def choose_library_file(parent):
 
 
 class LibraryRow(ttk.Frame):
-
-    def __init__(self, parent, editor, path, *, primary=False):
+    def __init__(self, parent, path, selection, index, *, primary=False):
         super().__init__(parent)
-        self.number = ttk.Label(self, width=6)
+        self.number = ttk.Radiobutton(self, variable=selection, width=4)
+        self.set_index(index)
         self.number.pack(side="left")
         self.path = tk.StringVar(self, value=path)
-        entry = ttk.Entry(self, textvariable=self.path, width=75)
-        entry.pack(side="left", fill="x", expand=True)
+        self.entry = ttk.Entry(self, textvariable=self.path, width=75)
+        self.entry.pack(side="left", fill="x", expand=True)
+        self.entry.bind("<FocusIn>", lambda event: selection.set(self.number.cget("value")))
 
         if primary:
-            entry.state(["readonly"])
-        else:
-            self.path.trace_add("write", editor.validate_rows)
-            ttk.Button(self, text="Browse…", command=lambda: editor.browse(self)).pack(side="left")
-            ttk.Button(self, text="Delete Row", command=lambda: editor.delete_row(self)).pack(side="left")
+            self.entry.state(["readonly"])
+
+    def set_index(self, index):
+        self.number.configure(text=str(index), value=index)
 
 
 class SteamLibrarySetupTool(ttk.Frame):
-
     def __init__(self, master, library_config):
-        super().__init__(master, padding=8)
+        super().__init__(master, padding=12)
         self.library_config = library_config
         self.rows = []
+        self.selection = tk.IntVar(self, value=0)
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(1, weight=1)
 
         header = ttk.Frame(self)
-        header.pack(fill="x")
+        header.grid(row=0, column=0, sticky="ew", pady=(0, 4))
         ttk.Label(header, text="Entry", width=6).pack(side="left")
-        ttk.Label(header, text="Path").pack(side="left")
+        ttk.Label(header, text="Library path").pack(side="left")
         self.row_list = ttk.Frame(self)
-        self.row_list.pack(fill="x")
+        self.row_list.grid(row=1, column=0, sticky="new")
+
+        library_actions = ttk.Frame(self)
+        library_actions.grid(row=2, column=0, sticky="ew", pady=(8, 0))
+        ttk.Button(library_actions, text="Add Library", command=self.add_library).pack(side="left")
+        self.remove_button = ttk.Button(library_actions, text="Remove Library", command=self.delete_row)
+        self.remove_button.pack(side="left", padx=(6, 0))
+        self.browse_button = ttk.Button(library_actions, text="Browse…", command=self.browse)
+        self.browse_button.pack(side="right")
+
+        self.validation = ttk.Label(self)
+        self.validation.grid(row=3, column=0, sticky="ew", pady=(4, 0))
+        ttk.Separator(self).grid(row=4, column=0, sticky="ew", pady=(4, 8))
 
         buttons = ttk.Frame(self)
-        buttons.pack(fill="x", pady=(8, 0))
-        self.accept_button = ttk.Button(buttons, text="Accept", command=self.accept)
-        self.accept_button.pack(side="left")
-        ttk.Button(buttons, text="Cancel", command=self.cancel).pack(side="left")
-        ttk.Button(buttons, text="Add Row", command=self.add_row).pack(side="right")
-        self.validation = ttk.Label(self)
-        self.validation.pack(fill="x")
+        buttons.grid(row=5, column=0, sticky="ew")
+        self.apply_button = ttk.Button(buttons, text="Apply", command=self.accept)
+        self.apply_button.pack(side="right")
+        ttk.Button(buttons, text="Cancel", command=self.cancel).pack(side="right", padx=(0, 6))
         for index, path in enumerate(library_config.paths):
             self.add_row(path, primary=index == 0)
+        self.selection.trace_add("write", self.update_library_actions)
+        self.selection.set(1 if len(self.rows) > 1 else 0)
         self.validate_rows()
 
     def add_row(self, path="", *, primary=False):
-        row = LibraryRow(self.row_list, self, path, primary=primary)
-        row.number.configure(text=str(len(self.rows)))
-        row.pack(fill="x")
+        row = LibraryRow(self.row_list, path, self.selection, len(self.rows), primary=primary)
+        if not primary:
+            row.path.trace_add("write", self.validate_rows)
+        row.pack(fill="x", pady=(0, 3))
         self.rows.append(row)
+        return row
 
-    def delete_row(self, row):
-        index = self.rows.index(row)
-        self.rows.pop(index)
-        row.destroy()
-        for number, remaining in enumerate(self.rows[index:], start=index):
-            remaining.number.configure(text=str(number))
+    def add_library(self):
+        row = self.add_row()
+        self.selection.set(len(self.rows) - 1)
+        row.entry.focus_set()
         self.validate_rows()
 
-    def browse(self, row):
+    def update_library_actions(self, *_):
+        state = "!disabled" if self.selection.get() > 0 else "disabled"
+        self.remove_button.state([state])
+        self.browse_button.state([state])
+
+    def delete_row(self):
+        index = self.selection.get()
+        if index == 0:
+            return
+        self.rows.pop(index).destroy()
+        for number, remaining in enumerate(self.rows[index:], start=index):
+            remaining.set_index(number)
+        index = min(index, len(self.rows) - 1)
+        self.selection.set(index)
+        self.rows[index].entry.focus_set()
+        self.validate_rows()
+
+    def browse(self):
+        index = self.selection.get()
+        if index == 0:
+            return
+        row = self.rows[index]
         selection = filedialog.askdirectory(parent=self)
         if selection:
             path = Path(selection)
@@ -118,10 +152,10 @@ class SteamLibrarySetupTool(ttk.Frame):
             self.library_config.validate_paths(self.entered_paths())
         except (OSError, ValueError) as error:
             self.validation.configure(text=str(error))
-            self.accept_button.state(["disabled"])
+            self.apply_button.state(["disabled"])
         else:
             self.validation.configure(text="")
-            self.accept_button.state(["!disabled"])
+            self.apply_button.state(["!disabled"])
 
     def accept(self):
         try:
@@ -154,6 +188,9 @@ def main():
     root = tk.Tk()
     root.withdraw()
     root.title("Steam Library Setup Tool")
+    root.resizable(False, False)
+    icon = tk.PhotoImage(master=root, file=Path(__file__).with_name("logo.png"))
+    root.iconphoto(True, icon)
     try:
         library_file = choose_library_file(root)
         if library_file is None:
