@@ -5,13 +5,20 @@ The primary use of this tool is to easily add library folders on drives that alr
 
 Dependencies:
 
-* Python 3.10.0
-* Pyinstaller 4.6
+* Python 3.15 or newer ([Python 3.15.3](https://www.python.org/downloads/release/python-3153/) recommended)
+* [vdf 3.4](https://pypi.org/project/vdf/3.4/) by Rossen Georgiev
 
-To release:
+The `.python-version` file sets the recommended Python version for tools that support automatic interpreter selection.
 
-$ py -3.10 release.py
+Install the runtime dependency:
 
-External code used:
+```powershell
+py -3.15 -m pip install -r requirements.txt
+```
 
-  * [vdf 3.4](https://pypi.org/project/vdf/) by Rossen Georgiev
+To build a release with Python 3.15, install PyInstaller into the same Python environment and run the release script.
+
+```powershell
+py -3.15 -m pip install pyinstaller==6.22.3
+py -3.15 release.py
+```

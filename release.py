@@ -1,21 +1,17 @@
 import shutil
 import subprocess
 import os
-import winreg
+import sys
 
 SCRIPT_NAME = "steam_library_setup_tool"
 
-# Find the location of Python 3.6
-with winreg.OpenKey( winreg.HKEY_CURRENT_USER, "Software\\Python\\PythonCore\\3.10\\InstallPath" ) as key:
-    python_path = winreg.QueryValueEx( key, "" )[ 0 ]
+if sys.version_info < (3, 15):
+    raise SystemExit("Python 3.15 or newer is required. Python 3.15.3 is recommended.")
 
-# Find the location of pyinstaller
-pyinstall_path = os.path.join( python_path, "Scripts", "pyinstaller.exe" )
-if not os.path.exists( pyinstall_path ):
-    raise ValueError( "pyinstaller.exe not located at \"{}\"".format( pyinstall_path ) )
-
-# Call pyinstaller
-subprocess.call( [ pyinstall_path, SCRIPT_NAME + ".py", "--noconsole", "--onefile" ] )
+subprocess.run(
+    [sys.executable, "-m", "PyInstaller", "--noconsole", "--onefile", SCRIPT_NAME + ".py"],
+    check=True,
+)
 
 # Add the version to the file
 version = input( "Enter the release version: " )
